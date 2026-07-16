@@ -1,0 +1,21 @@
+{
+  "stryker-config": {
+    "project": "SampleDomain.csproj",
+    "test-projects": [
+      "../../chapters/ch02-mutation-testing/Ch02.MutationTesting.csproj"
+    ],
+    "reporters": ["html", "progress", "json"],
+    "mutation-level": "Advanced",
+    "threshold-high": 80,
+    "threshold-low": 60,
+    "threshold-break": 50,
+    "target-framework": "net10.0",
+    "mutate": [
+      "Domain/**/*.cs",
+      "Application/**/*.cs"
+    ],
+    "ignore-mutations": [
+      "string"
+    ]
+  }
+}

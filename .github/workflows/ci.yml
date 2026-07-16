@@ -1,0 +1,158 @@
+name: CI — Testing Patterns
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  unit-tests:
+    name: "Ch${{ matrix.chapter }} — ${{ matrix.name }}"
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - chapter: "01"
+            name: "Test Doubles"
+            path: "chapters/ch01-test-doubles/Ch01.TestDoubles.csproj"
+            filter: ""
+          - chapter: "02"
+            name: "Mutation Testing"
+            path: "chapters/ch02-mutation-testing/Ch02.MutationTesting.csproj"
+            filter: ""
+          - chapter: "03"
+            name: "Property-Based"
+            path: "chapters/ch03-property-based/Ch03.PropertyBased.csproj"
+            filter: ""
+          - chapter: "04"
+            name: "Architecture Tests"
+            path: "chapters/ch04-architecture/Ch04.ArchitectureTests.csproj"
+            filter: ""
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      - name: Test Ch${{ matrix.chapter }}
+        run: >
+          dotnet test ${{ matrix.path }}
+          --no-build
+          --configuration Release
+          --logger "trx;LogFileName=ch${{ matrix.chapter }}-results.trx"
+          --results-directory ./test-results
+          --collect:"XPlat Code Coverage"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ch${{ matrix.chapter }}-test-results
+          path: ./test-results/
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ch${{ matrix.chapter }}-coverage
+          path: "**/coverage.cobertura.xml"
+
+  integration-tests:
+    name: "Ch05 — Integration Patterns (Docker)"
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore & Build
+        run: |
+          dotnet restore
+          dotnet build --no-restore --configuration Release
+
+      - name: Test Ch05 (Testcontainers pulls PostgreSQL)
+        run: >
+          dotnet test chapters/ch05-integration/Ch05.IntegrationPatterns.csproj
+          --no-build
+          --configuration Release
+          --logger "trx;LogFileName=ch05-results.trx"
+          --results-directory ./test-results
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ch05-integration-results
+          path: ./test-results/
+
+  mutation-score:
+    name: "Ch02 — Mutation Score (Stryker.NET)"
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore tools (Stryker)
+        run: dotnet tool restore
+
+      - name: Restore & Build
+        run: |
+          dotnet restore
+          dotnet build --configuration Release
+
+      - name: Run Stryker
+        working-directory: src/SampleDomain
+        run: dotnet stryker --config-file stryker-config.json
+
+      - name: Upload Stryker report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stryker-report
+          path: src/SampleDomain/StrykerOutput/
+
+      - name: Prepare Pages content
+        if: success()
+        run: |
+          mkdir -p _site
+          cp -r src/SampleDomain/StrykerOutput/*/reports/. _site/
+
+      - name: Upload Pages artifact
+        if: success()
+        uses: actions/upload-pages-artifact@v3
+
+      - name: Deploy to GitHub Pages
+        if: success()
+        uses: actions/deploy-pages@v4
+
