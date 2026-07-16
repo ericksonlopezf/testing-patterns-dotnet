@@ -61,14 +61,14 @@ jobs:
 
       - name: Upload results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ch${{ matrix.chapter }}-test-results
           path: ./test-results/
 
       - name: Upload coverage
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ch${{ matrix.chapter }}-coverage
           path: "**/coverage.cobertura.xml"
@@ -100,7 +100,7 @@ jobs:
 
       - name: Upload results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ch05-integration-results
           path: ./test-results/
@@ -136,7 +136,7 @@ jobs:
         run: dotnet stryker --config-file stryker-config.json
 
       - name: Upload Stryker report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: stryker-report
